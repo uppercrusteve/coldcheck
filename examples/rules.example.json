@@ -1,0 +1,8 @@
+{
+  "subject_low": 50,
+  "subject_high": 70,
+  "links_low": 1,
+  "links_high": 3,
+  "spam_low": ["urgent", "guaranteed"],
+  "spam_medium": ["act now", "limited time offer"]
+}
