@@ -1,4 +1,5 @@
 """Command line interface for coldcheck."""
+
 from __future__ import annotations
 
 import argparse
@@ -88,7 +89,9 @@ def _load_json_object(path: str, stdin: TextIO, label: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise InputError(f"{label} 不是有效 JSON：第 {exc.lineno} 行第 {exc.colno} 列，{exc.msg}") from None
+        raise InputError(
+            f"{label} 不是有效 JSON：第 {exc.lineno} 行第 {exc.colno} 列，{exc.msg}"
+        ) from None
     if not isinstance(data, dict):
         raise InputError(f"{label} 的顶层必须是 JSON 对象")
     return data
@@ -175,8 +178,12 @@ def _write_text(stream: TextIO, text: str) -> None:
         stream.write(text.encode(encoding, errors="replace").decode(encoding))
 
 
-def main(argv: list[str] | None = None, stdin: TextIO | None = None, stdout: TextIO | None = None,
-         stderr: TextIO | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    stdin: TextIO | None = None,
+    stdout: TextIO | None = None,
+    stderr: TextIO | None = None,
+) -> int:
     stdin = stdin if stdin is not None else sys.stdin
     stdout = stdout if stdout is not None else sys.stdout
     stderr = stderr if stderr is not None else sys.stderr

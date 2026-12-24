@@ -1,4 +1,5 @@
 """coldcheck: deterministic pre-send copy hygiene checks for cold-email drafts."""
+
 __version__ = "0.1.0"
 
 from .config import ConfigError, RuleConfig

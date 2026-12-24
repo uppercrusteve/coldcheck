@@ -1,4 +1,5 @@
 """Unit tests for coldcheck.  Run with: python -m unittest discover -s tests -t . -v"""
+
 from __future__ import annotations
 
 import io
@@ -119,7 +120,10 @@ class PerfectDraftTests(unittest.TestCase):
 
     def test_check_draft_and_lint_text_agree(self):
         draft = Draft(subject=PERFECT_SUBJECT, body=PERFECT_BODY)
-        self.assertEqual(check_draft(draft).to_dict(), lint_text(PERFECT_SUBJECT, PERFECT_BODY).to_dict())
+        self.assertEqual(
+            check_draft(draft).to_dict(),
+            lint_text(PERFECT_SUBJECT, PERFECT_BODY).to_dict(),
+        )
 
     def test_same_input_gives_same_output(self):
         first = lint_text(PERFECT_SUBJECT, PERFECT_BODY + " Thanks!!!")
@@ -148,30 +152,44 @@ class StructureAndPlaceholderTests(unittest.TestCase):
         self.assertEqual(report.metrics["subject_chars"], 0)
 
     def test_unresolved_double_brace_and_square_bracket_tags_are_high(self):
-        report = lint_text("Question for [Name]", "Hi {{first_name}}, welcome to [Company]. {{company_name}}")
+        report = lint_text(
+            "Question for [Name]",
+            "Hi {{first_name}}, welcome to [Company]. {{company_name}}",
+        )
         tags = rules(report, "merge-tag")
         self.assertEqual(len(tags), 4)
         self.assertTrue(all(f.severity == "high" for f in tags))
         self.assertTrue(all(f.advice for f in tags))
-        self.assertEqual([f.evidence for f in tags], ["[Name]", "{{first_name}}", "[Company]", "{{company_name}}"])
+        self.assertEqual(
+            [f.evidence for f in tags],
+            ["[Name]", "{{first_name}}", "[Company]", "{{company_name}}"],
+        )
         self.assertEqual(tags[0].location, "subject@1:14")
         self.assertEqual(tags[1].location, "body@1:4")
         self.assertEqual(report.exit_code, 1)
 
     def test_merge_labels_are_case_insensitive_and_allow_inner_spacing(self):
-        report = lint_text("Quick note", "Hello [first name], see {{ company_name }} and [FIRSTNAME].")
+        report = lint_text(
+            "Quick note", "Hello [first name], see {{ company_name }} and [FIRSTNAME]."
+        )
         tags = rules(report, "merge-tag")
         self.assertEqual(len(tags), 3)
         self.assertTrue(all(f.severity == "high" for f in tags))
 
     def test_square_bracket_merge_label_ignores_safe_label_names(self):
-        report = lint_text("Quick note", "Please review [PDF] and [Demo] before Friday, [Recipient].")
+        report = lint_text(
+            "Quick note", "Please review [PDF] and [Demo] before Friday, [Recipient]."
+        )
         tags = rules(report, "merge-tag")
         self.assertEqual([f.evidence for f in tags], ["[Recipient]"])
-        self.assertFalse(any("[PDF]" in f.evidence or "[Demo]" in f.evidence for f in tags))
+        self.assertFalse(
+            any("[PDF]" in f.evidence or "[Demo]" in f.evidence for f in tags)
+        )
 
     def test_markdown_anchor_named_like_a_label_is_not_a_merge_tag(self):
-        report = lint_text("Quick note", "See [Company](https://example.com/about) for context.")
+        report = lint_text(
+            "Quick note", "See [Company](https://example.com/about) for context."
+        )
         self.assertEqual(rules(report, "merge-tag"), [])
         self.assertEqual(report.findings, ())
         self.assertEqual(report.metrics["links"], 1)
@@ -179,7 +197,9 @@ class StructureAndPlaceholderTests(unittest.TestCase):
         self.assertEqual(report.score, 100)
 
     def test_escaped_square_brackets_are_not_merge_tags(self):
-        report = lint_text("Quick note", r"Use \[Name\] literally in the template notes.")
+        report = lint_text(
+            "Quick note", r"Use \[Name\] literally in the template notes."
+        )
         self.assertEqual(rules(report, "merge-tag"), [])
 
     def test_placeholders_mapping_is_substituted_literally(self):
@@ -203,12 +223,29 @@ class StructureAndPlaceholderTests(unittest.TestCase):
         tags = rules(report, "merge-tag")
         self.assertEqual([f.evidence for f in tags], ["<RECIPIENT>", "<ORDER_ID>"])
         self.assertTrue(all(f.severity == "high" for f in tags))
-        clean = check_draft(Draft(subject="Quick note", body="Hello Maya, your order is ready.", placeholders=["<ORDER_ID>"]))
+        clean = check_draft(
+            Draft(
+                subject="Quick note",
+                body="Hello Maya, your order is ready.",
+                placeholders=["<ORDER_ID>"],
+            )
+        )
         self.assertEqual(clean.findings, ())
 
     def test_mapping_substitution_can_eliminate_high_tag_and_lower_exit(self):
-        raw = check_draft(Draft(subject="Quick note", body="Hi {{first_name}}, quick idea for your team."))
-        resolved = check_draft(Draft(subject="Quick note", body="Hi {{first_name}}, quick idea for your team.", placeholders={"{{first_name}}": "Maya"}))
+        raw = check_draft(
+            Draft(
+                subject="Quick note",
+                body="Hi {{first_name}}, quick idea for your team.",
+            )
+        )
+        resolved = check_draft(
+            Draft(
+                subject="Quick note",
+                body="Hi {{first_name}}, quick idea for your team.",
+                placeholders={"{{first_name}}": "Maya"},
+            )
+        )
         self.assertEqual(raw.exit_code, 1)
         self.assertEqual(resolved.exit_code, 0)
         self.assertEqual(resolved.score, 100)
@@ -218,14 +255,18 @@ class SubjectLengthTests(unittest.TestCase):
     def test_subject_length_boundaries_60_and_80(self):
         self.assertEqual(rules(lint_text("a" * 60, PERFECT_BODY), "subject-length"), [])
         at_61 = rules(lint_text("a" * 61, PERFECT_BODY), "subject-length")
-        self.assertEqual([(f.severity, f.location) for f in at_61], [("low", "subject")])
+        self.assertEqual(
+            [(f.severity, f.location) for f in at_61], [("low", "subject")]
+        )
         self.assertEqual(at_61[0].evidence, "a" * 61)
         at_80 = lint_text("a" * 80, PERFECT_BODY)
         self.assertEqual([f.severity for f in rules(at_80, "subject-length")], ["low"])
         self.assertEqual(at_80.exit_code, 0)
         self.assertEqual(at_80.score, 95)
         at_81 = lint_text("a" * 81, PERFECT_BODY)
-        self.assertEqual([f.severity for f in rules(at_81, "subject-length")], ["medium"])
+        self.assertEqual(
+            [f.severity for f in rules(at_81, "subject-length")], ["medium"]
+        )
         self.assertEqual(at_81.exit_code, 1)
         self.assertEqual(at_81.score, 85)
 
@@ -234,8 +275,16 @@ class SubjectLengthTests(unittest.TestCase):
         found = rules(report, "subject-length")
         self.assertEqual([f.severity for f in found], ["low"])
         self.assertEqual(report.metrics["subject_chars"], 61)
-        self.assertEqual(rules(lint_text("😀" * 60, PERFECT_BODY), "subject-length"), [])
-        self.assertEqual([f.severity for f in rules(lint_text("😀" * 81, PERFECT_BODY), "subject-length")], ["medium"])
+        self.assertEqual(
+            rules(lint_text("😀" * 60, PERFECT_BODY), "subject-length"), []
+        )
+        self.assertEqual(
+            [
+                f.severity
+                for f in rules(lint_text("😀" * 81, PERFECT_BODY), "subject-length")
+            ],
+            ["medium"],
+        )
 
     def test_subject_outer_whitespace_is_not_counted(self):
         report = lint_text("   " + "a" * 60 + "  \n", PERFECT_BODY)
@@ -245,7 +294,9 @@ class SubjectLengthTests(unittest.TestCase):
 
 class SpamAndStyleTests(unittest.TestCase):
     def test_strong_spam_phrase_is_medium_and_fails(self):
-        report = lint_text("Quick note", "Act now to claim your cash bonus before Friday.")
+        report = lint_text(
+            "Quick note", "Act now to claim your cash bonus before Friday."
+        )
         spam = rules(report, "spam-phrase")
         self.assertGreaterEqual(len(spam), 2)
         self.assertTrue(all(f.severity == "medium" for f in spam))
@@ -255,7 +306,9 @@ class SpamAndStyleTests(unittest.TestCase):
         self.assertEqual(report.exit_code, 1)
 
     def test_soft_spam_phrase_is_only_low_and_passes(self):
-        report = lint_text("Renewal timeline", "This is an urgent note about your renewal timeline.")
+        report = lint_text(
+            "Renewal timeline", "This is an urgent note about your renewal timeline."
+        )
         spam = rules(report, "spam-phrase")
         self.assertEqual(len(spam), 1)
         self.assertEqual(spam[0].severity, "low")
@@ -274,7 +327,10 @@ class SpamAndStyleTests(unittest.TestCase):
         self.assertEqual(report.exit_code, 0)
 
     def test_spam_matches_whole_phrases_not_fragments(self):
-        report = lint_text("Quick integration note", "Winnerbase and FreeAgent help teams act on feedback urgently.")
+        report = lint_text(
+            "Quick integration note",
+            "Winnerbase and FreeAgent help teams act on feedback urgently.",
+        )
         self.assertEqual(rules(report, "spam-phrase"), [])
         self.assertEqual(report.score, 100)
 
@@ -299,7 +355,9 @@ class SpamAndStyleTests(unittest.TestCase):
         self.assertIn("FREE", caps[0].evidence)
 
     def test_all_caps_below_25_percent_is_not_flagged(self):
-        report = lint_text("FREE OFFER alpha beta", "gamma delta epsilon zeta omega theta")
+        report = lint_text(
+            "FREE OFFER alpha beta", "gamma delta epsilon zeta omega theta"
+        )
         self.assertEqual(report.metrics["all_caps_count"], 2)
         self.assertEqual(report.metrics["eligible_alpha_tokens"], 10)
         self.assertEqual(rules(report, "all-caps"), [])
@@ -320,13 +378,18 @@ class SpamAndStyleTests(unittest.TestCase):
         self.assertEqual(report.score, 100)
 
     def test_common_acronyms_are_excluded_from_all_caps_ratio(self):
-        report = lint_text("CRM API for sales", "The JSON SDK and HTML CSS workflow for our CRM team works well.")
+        report = lint_text(
+            "CRM API for sales",
+            "The JSON SDK and HTML CSS workflow for our CRM team works well.",
+        )
         self.assertEqual(report.metrics["all_caps_count"], 0)
         self.assertEqual(rules(report, "all-caps"), [])
         self.assertEqual(report.exit_code, 0)
 
     def test_exclamation_run_boundaries_halfwidth(self):
-        self.assertEqual(rules(lint_text("Quick note", "Thanks!"), "exclamation-run"), [])
+        self.assertEqual(
+            rules(lint_text("Quick note", "Thanks!"), "exclamation-run"), []
+        )
         low = lint_text("Quick note", "Thanks!!")
         self.assertEqual([f.severity for f in rules(low, "exclamation-run")], ["low"])
         self.assertEqual(low.exit_code, 0)
@@ -341,11 +404,13 @@ class SpamAndStyleTests(unittest.TestCase):
         low = lint_text("进展同步", "谢谢！！")
         self.assertEqual([f.severity for f in rules(low, "exclamation-run")], ["low"])
         self.assertEqual(low.exit_code, 0)
-        high = lint_text("进展同步", "太棒了！？！" )  # single marks only
+        high = lint_text("进展同步", "太棒了！？！")  # single marks only
         self.assertEqual(rules(high, "exclamation-run"), [])
         mixed = lint_text("进展同步", "太好了!！！")
         found = rules(mixed, "exclamation-run")
-        self.assertEqual([(f.severity, f.evidence) for f in found], [("medium", "!！！")])
+        self.assertEqual(
+            [(f.severity, f.evidence) for f in found], [("medium", "!！！")]
+        )
 
 
 class LinksAndCtaTests(unittest.TestCase):
@@ -359,7 +424,10 @@ class LinksAndCtaTests(unittest.TestCase):
         self.assertEqual([f.severity for f in count], ["low"])
         self.assertEqual(len(bare), 3)
         self.assertTrue(all(f.severity == "low" for f in bare))
-        self.assertEqual([f.evidence for f in bare], ["https://example.com/a", "https://example.com/b", "https://example.com/c"])
+        self.assertEqual(
+            [f.evidence for f in bare],
+            ["https://example.com/a", "https://example.com/b", "https://example.com/c"],
+        )
         self.assertEqual(report.metrics["links"], 3)
         self.assertEqual(report.metrics["bare_links"], 3)
         self.assertEqual(report.exit_code, 0)
@@ -375,7 +443,9 @@ class LinksAndCtaTests(unittest.TestCase):
         self.assertEqual(report.exit_code, 1)
 
     def test_two_links_do_not_trigger_link_count(self):
-        report = lint_text("Quick note", "See https://example.com/a and https://example.com/b.")
+        report = lint_text(
+            "Quick note", "See https://example.com/a and https://example.com/b."
+        )
         self.assertEqual(rules(report, "link-count"), [])
         self.assertEqual(len(rules(report, "bare-link")), 2)
         self.assertEqual(report.exit_code, 0)
@@ -393,8 +463,14 @@ class LinksAndCtaTests(unittest.TestCase):
         self.assertEqual(report.exit_code, 0)
 
     def test_raw_url_trailing_punctuation_and_parenthesis_are_trimmed(self):
-        report = lint_text("Quick note", "Details at https://example.com/path. Or (https://example.com/other) now.")
-        self.assertEqual([f.evidence for f in rules(report, "bare-link")], ["https://example.com/path", "https://example.com/other"])
+        report = lint_text(
+            "Quick note",
+            "Details at https://example.com/path. Or (https://example.com/other) now.",
+        )
+        self.assertEqual(
+            [f.evidence for f in rules(report, "bare-link")],
+            ["https://example.com/path", "https://example.com/other"],
+        )
         self.assertEqual(report.metrics["links"], 2)
 
     def test_www_link_is_bare(self):
@@ -404,14 +480,21 @@ class LinksAndCtaTests(unittest.TestCase):
         self.assertEqual(report.exit_code, 0)
 
     def test_link_markup_is_not_counted_as_words_or_spam(self):
-        report = lint_text("Quick note", "[the guide](https://example.com/act-now) is the page.")
+        report = lint_text(
+            "Quick note", "[the guide](https://example.com/act-now) is the page."
+        )
         self.assertEqual(rules(report, "spam-phrase"), [])
         self.assertEqual(report.metrics["links"], 1)
         self.assertEqual(report.metrics["bare_links"], 0)
         # Anchor text is visible copy and is still checked; only the URL
         # destination/slug is masked.
-        visible = lint_text("Quick note", "[limited time offer](https://example.com/guide) is the page.")
-        self.assertEqual([(f.severity, f.evidence) for f in rules(visible, "spam-phrase")], [("medium", "limited time offer")])
+        visible = lint_text(
+            "Quick note", "[limited time offer](https://example.com/guide) is the page."
+        )
+        self.assertEqual(
+            [(f.severity, f.evidence) for f in rules(visible, "spam-phrase")],
+            [("medium", "limited time offer")],
+        )
 
     def test_cta_two_categories_low_passes(self):
         report = lint_text("Quick note", "Book a call or just reply to this email.")
@@ -423,21 +506,31 @@ class LinksAndCtaTests(unittest.TestCase):
         self.assertEqual(report.score, 95)
 
     def test_cta_three_categories_medium_fails(self):
-        report = lint_text("Quick note", "Book a call today. Or download our guide. Also reply to this email.")
+        report = lint_text(
+            "Quick note",
+            "Book a call today. Or download our guide. Also reply to this email.",
+        )
         cta = rules(report, "cta-conflict")
         self.assertEqual([f.severity for f in cta], ["medium"])
-        self.assertEqual(report.metrics["cta_categories"], ["call", "download", "reply"])
+        self.assertEqual(
+            report.metrics["cta_categories"], ["call", "download", "reply"]
+        )
         self.assertEqual(cta[0].location, "body@1:1")
         self.assertEqual(report.exit_code, 1)
 
     def test_cta_synonyms_in_one_category_count_once(self):
-        report = lint_text("Quick note", "Book a call or schedule a demo with our team.")
+        report = lint_text(
+            "Quick note", "Book a call or schedule a demo with our team."
+        )
         self.assertEqual(report.metrics["cta_categories"], ["call"])
         self.assertEqual(rules(report, "cta-conflict"), [])
         self.assertEqual(report.score, 100)
 
     def test_question_count_low_boundary_three(self):
-        report = lint_text("Rollout questions", "How is the rollout going? Who owns the handoff? What does success look like?")
+        report = lint_text(
+            "Rollout questions",
+            "How is the rollout going? Who owns the handoff? What does success look like?",
+        )
         questions = rules(report, "question-count")
         self.assertEqual(report.metrics["questions"], 3)
         self.assertEqual([f.severity for f in questions], ["low"])
@@ -445,7 +538,9 @@ class LinksAndCtaTests(unittest.TestCase):
         self.assertEqual(report.score, 95)
 
     def test_question_count_below_threshold_two(self):
-        report = lint_text("Rollout questions", "How is the rollout going? Who owns the handoff?")
+        report = lint_text(
+            "Rollout questions", "How is the rollout going? Who owns the handoff?"
+        )
         self.assertEqual(report.metrics["questions"], 2)
         self.assertEqual(report.findings, ())
         self.assertEqual(report.score, 100)
@@ -454,7 +549,9 @@ class LinksAndCtaTests(unittest.TestCase):
         body = "Who owns onboarding? Where do handoffs break? When do new reps ramp? What blocks handoffs? Which team owns the queue?"
         report = lint_text("Rollout questions", body)
         self.assertEqual(report.metrics["questions"], 5)
-        self.assertEqual([f.severity for f in rules(report, "question-count")], ["medium"])
+        self.assertEqual(
+            [f.severity for f in rules(report, "question-count")], ["medium"]
+        )
         self.assertEqual(report.exit_code, 1)
 
     def test_question_marks_fullwidth_are_counted(self):
@@ -486,6 +583,7 @@ class BodyShapeTests(unittest.TestCase):
     def test_paragraph_count_boundaries_6_and_10(self):
         def paragraphs(count):
             return "\n\n".join(["Short note."] * count)
+
         at_6 = lint_text("Progress check", paragraphs(6))
         self.assertEqual(at_6.metrics["body_paragraphs"], 6)
         self.assertEqual(at_6.findings, ())
@@ -496,7 +594,9 @@ class BodyShapeTests(unittest.TestCase):
         at_10 = lint_text("Progress check", paragraphs(10))
         self.assertEqual([f.severity for f in rules(at_10, "paragraph-count")], ["low"])
         at_11 = lint_text("Progress check", paragraphs(11))
-        self.assertEqual([f.severity for f in rules(at_11, "paragraph-count")], ["medium"])
+        self.assertEqual(
+            [f.severity for f in rules(at_11, "paragraph-count")], ["medium"]
+        )
         self.assertEqual(at_11.exit_code, 1)
 
     def test_soft_wrapped_lines_form_one_paragraph(self):
@@ -508,6 +608,7 @@ class BodyShapeTests(unittest.TestCase):
     def test_sentence_length_boundaries_32_and_55(self):
         def sentence(tokens):
             return " ".join(["alpha"] * tokens) + "."
+
         at_32 = lint_text("Progress check", sentence(32))
         self.assertEqual(at_32.metrics["max_sentence_words"], 32)
         self.assertEqual(at_32.findings, ())
@@ -520,7 +621,9 @@ class BodyShapeTests(unittest.TestCase):
         at_55 = lint_text("Progress check", sentence(55))
         self.assertEqual([f.severity for f in rules(at_55, "sentence-length")], ["low"])
         at_56 = lint_text("Progress check", sentence(56))
-        self.assertEqual([f.severity for f in rules(at_56, "sentence-length")], ["medium"])
+        self.assertEqual(
+            [f.severity for f in rules(at_56, "sentence-length")], ["medium"]
+        )
         self.assertEqual(at_56.exit_code, 1)
 
     def test_long_sentence_location_and_evidence(self):
@@ -539,7 +642,10 @@ class BodyShapeTests(unittest.TestCase):
         self.assertEqual(report.findings, ())
 
     def test_url_counts_as_one_token_and_markup_is_not_counted(self):
-        report = lint_text("Progress check", "Read [our short guide](https://example.com/a/very/long/path?x=1) or https://example.com/b.")
+        report = lint_text(
+            "Progress check",
+            "Read [our short guide](https://example.com/a/very/long/path?x=1) or https://example.com/b.",
+        )
         # Read + our short guide (3) + or + link (raw URL) = 6 tokens; the
         # Markdown destination is markup and adds no token beyond its anchor.
         self.assertEqual(report.metrics["body_words"], 6)
@@ -573,8 +679,13 @@ class ChineseUnicodeTests(unittest.TestCase):
 
     def test_chinese_spam_phrase_and_fullwidth_exclamation(self):
         report = lint_text("通知", "限时优惠，名额有限！！")
-        self.assertEqual([(f.severity, f.evidence) for f in rules(report, "spam-phrase")], [("medium", "限时优惠")])
-        self.assertEqual([f.severity for f in rules(report, "exclamation-run")], ["low"])
+        self.assertEqual(
+            [(f.severity, f.evidence) for f in rules(report, "spam-phrase")],
+            [("medium", "限时优惠")],
+        )
+        self.assertEqual(
+            [f.severity for f in rules(report, "exclamation-run")], ["low"]
+        )
         self.assertEqual(report.exit_code, 1)
 
 
@@ -590,21 +701,30 @@ class ConfigAndScoringTests(unittest.TestCase):
         self.assertEqual([f.severity for f in rules(low, "subject-length")], ["low"])
         self.assertEqual(low.exit_code, 0)
         high = lint_text("a" * 21, PERFECT_BODY, config=cfg)
-        self.assertEqual([f.severity for f in rules(high, "subject-length")], ["medium"])
+        self.assertEqual(
+            [f.severity for f in rules(high, "subject-length")], ["medium"]
+        )
         self.assertEqual(high.exit_code, 1)
 
     def test_config_can_replace_spam_lists(self):
         cfg = RuleConfig.from_mapping({"spam_low": ["synergy"], "spam_medium": []})
-        report = lint_text("Quick note", "This urgent note brings synergy to your team.", config=cfg)
+        report = lint_text(
+            "Quick note", "This urgent note brings synergy to your team.", config=cfg
+        )
         spam = rules(report, "spam-phrase")
         self.assertEqual([(f.severity, f.evidence) for f in spam], [("low", "synergy")])
         self.assertEqual(report.exit_code, 0)
 
     def test_config_can_customise_cta_categories_and_caps_allow(self):
         cfg = RuleConfig.from_mapping(
-            {"cta_categories": {"ping": ["ping me"], "call": ["book a call"]}, "caps_allow": ["ACME", "GLOBEX"]}
+            {
+                "cta_categories": {"ping": ["ping me"], "call": ["book a call"]},
+                "caps_allow": ["ACME", "GLOBEX"],
+            }
         )
-        report = lint_text("ACME GLOBEX alpha beta", "Ping me or book a call.", config=cfg)
+        report = lint_text(
+            "ACME GLOBEX alpha beta", "Ping me or book a call.", config=cfg
+        )
         cta = rules(report, "cta-conflict")
         self.assertEqual([f.severity for f in cta], ["low"])
         self.assertEqual(report.metrics["cta_categories"], ["ping", "call"])
@@ -617,15 +737,24 @@ class ConfigAndScoringTests(unittest.TestCase):
 
     def test_every_documented_numeric_threshold_is_accepted(self):
         overrides = {
-            "subject_low": 50, "subject_high": 70,
-            "body_words_low": 100, "body_words_high": 200,
-            "paragraphs_low": 4, "paragraphs_high": 8,
-            "sentence_words_low": 20, "sentence_words_high": 40,
-            "links_low": 1, "links_high": 3,
-            "excl_low_run": 2, "excl_high_run": 4,
-            "cta_low": 2, "cta_high": 4,
-            "questions_low": 2, "questions_high": 4,
-            "caps_ratio_low": 0.2, "caps_ratio_high": 0.6,
+            "subject_low": 50,
+            "subject_high": 70,
+            "body_words_low": 100,
+            "body_words_high": 200,
+            "paragraphs_low": 4,
+            "paragraphs_high": 8,
+            "sentence_words_low": 20,
+            "sentence_words_high": 40,
+            "links_low": 1,
+            "links_high": 3,
+            "excl_low_run": 2,
+            "excl_high_run": 4,
+            "cta_low": 2,
+            "cta_high": 4,
+            "questions_low": 2,
+            "questions_high": 4,
+            "caps_ratio_low": 0.2,
+            "caps_ratio_high": 0.6,
             "caps_min_tokens": 3,
         }
         cfg = RuleConfig.from_mapping(overrides)
@@ -670,11 +799,17 @@ class ConfigAndScoringTests(unittest.TestCase):
     def test_scoring_weights_and_grade_bands(self):
         self.assertEqual(DEDUCTIONS, {"high": 30, "medium": 15, "low": 5, "info": 0})
         one_low = lint_text("a" * 61, PERFECT_BODY)
-        self.assertEqual((one_low.score, one_low.grade, one_low.exit_code), (95, "A", 0))
+        self.assertEqual(
+            (one_low.score, one_low.grade, one_low.exit_code), (95, "A", 0)
+        )
         one_medium = lint_text("Quick note", "Thanks!!!")
-        self.assertEqual((one_medium.score, one_medium.grade, one_medium.exit_code), (85, "B", 1))
+        self.assertEqual(
+            (one_medium.score, one_medium.grade, one_medium.exit_code), (85, "B", 1)
+        )
         two_medium = lint_text("Quick note", "Thanks!!! Act now.")
-        self.assertEqual((two_medium.score, two_medium.grade, two_medium.exit_code), (70, "C", 1))
+        self.assertEqual(
+            (two_medium.score, two_medium.grade, two_medium.exit_code), (70, "C", 1)
+        )
         three_medium = lint_text("Quick note", "Thanks!!! Act now. Buy now.")
         self.assertEqual(three_medium.exit_code, 1)
         self.assertEqual(three_medium.score, 55)
@@ -682,7 +817,10 @@ class ConfigAndScoringTests(unittest.TestCase):
         self.assertGreaterEqual(three_medium.score, 0)
 
     def test_score_is_clamped_at_zero_for_many_findings(self):
-        report = lint_text("Thanks!!! Act now!", "!!! Act now. Buy now. Order now. Click here. Cash bonus. Winner. Congratulations.")
+        report = lint_text(
+            "Thanks!!! Act now!",
+            "!!! Act now. Buy now. Order now. Click here. Cash bonus. Winner. Congratulations.",
+        )
         self.assertEqual(report.score, 0)
         self.assertEqual(report.grade, "D")
         self.assertEqual(report.exit_code, 1)
@@ -703,13 +841,28 @@ class ConfigAndScoringTests(unittest.TestCase):
             ("to type", {"subject": "ok", "body": "ok", "to": 5}),
             ("to list item", {"subject": "ok", "body": "ok", "to": ["a@b.com", 3]}),
             ("placeholders type", {"subject": "ok", "body": "ok", "placeholders": "x"}),
-            ("placeholder key", {"subject": "ok", "body": "ok", "placeholders": {"": "x"}}),
-            ("placeholder value", {"subject": "ok", "body": "ok", "placeholders": {"{{a}}": 1}}),
-            ("placeholder list", {"subject": "ok", "body": "ok", "placeholders": ["<X>", ""]}),
+            (
+                "placeholder key",
+                {"subject": "ok", "body": "ok", "placeholders": {"": "x"}},
+            ),
+            (
+                "placeholder value",
+                {"subject": "ok", "body": "ok", "placeholders": {"{{a}}": 1}},
+            ),
+            (
+                "placeholder list",
+                {"subject": "ok", "body": "ok", "placeholders": ["<X>", ""]},
+            ),
             ("sender type", {"subject": "ok", "body": "ok", "sender": []}),
-            ("sender unknown", {"subject": "ok", "body": "ok", "sender": {"from": "x"}}),
+            (
+                "sender unknown",
+                {"subject": "ok", "body": "ok", "sender": {"from": "x"}},
+            ),
             ("sender value", {"subject": "ok", "body": "ok", "sender": {"name": 1}}),
-            ("compliance type", {"subject": "ok", "body": "ok", "check_compliance": "yes"}),
+            (
+                "compliance type",
+                {"subject": "ok", "body": "ok", "check_compliance": "yes"},
+            ),
         ]
         for label, kwargs in cases:
             with self.subTest(label=label):
@@ -720,7 +873,9 @@ class ConfigAndScoringTests(unittest.TestCase):
                 with self.assertRaises(DraftError):
                     check_draft(draft)
         self.assertTrue(issubclass(DraftError, ValueError))
-        self.assertIsNone(validate_draft(Draft(subject="ok", body="ok", to="maya@acme.com")))
+        self.assertIsNone(
+            validate_draft(Draft(subject="ok", body="ok", to="maya@acme.com"))
+        )
         validate_draft(Draft(subject="ok", body="ok", to=["a@b.com", "c@d.com"]))
 
 
@@ -729,16 +884,24 @@ class ComplianceTests(unittest.TestCase):
         report = lint_text(PERFECT_SUBJECT, PERFECT_BODY, check_compliance=True)
         self.assertEqual(
             [(f.rule, f.severity) for f in report.findings],
-            [("sender-identity", "info"), ("opt-out", "info"), ("postal-address", "info")],
+            [
+                ("sender-identity", "info"),
+                ("opt-out", "info"),
+                ("postal-address", "info"),
+            ],
         )
-        self.assertTrue(all("非法律意见" in f.advice or "提醒" in f.advice for f in report.findings))
+        self.assertTrue(
+            all("非法律意见" in f.advice or "提醒" in f.advice for f in report.findings)
+        )
         self.assertEqual(report.score, 100)
         self.assertEqual(report.exit_code, 0)
         self.assertEqual(report.counts["info"], 3)
 
     def test_complete_metadata_satisfies_all_three(self):
         report = lint_text(
-            PERFECT_SUBJECT, PERFECT_BODY, check_compliance=True,
+            PERFECT_SUBJECT,
+            PERFECT_BODY,
+            check_compliance=True,
             sender={
                 "name": "Alex Rivera",
                 "email": "alex@example.com",
@@ -765,7 +928,10 @@ class ComplianceTests(unittest.TestCase):
         self.assertEqual(report.score, 100)
 
     def test_body_opt_out_cue_and_english_address_satisfy_without_metadata(self):
-        body = PERFECT_BODY + "\n\nTo unsubscribe, reply stop.\nAcme Inc, 100 Market Street, Suite 300"
+        body = (
+            PERFECT_BODY
+            + "\n\nTo unsubscribe, reply stop.\nAcme Inc, 100 Market Street, Suite 300"
+        )
         report = lint_text(PERFECT_SUBJECT, body, check_compliance=True)
         self.assertEqual([f.rule for f in report.findings], ["sender-identity"])
         self.assertEqual(report.findings[0].severity, "info")
@@ -773,7 +939,9 @@ class ComplianceTests(unittest.TestCase):
     def test_chinese_address_and_unsubscribe_cue_are_recognised(self):
         body = "你好，我们是团队。地址：上海市浦东新区世纪大道100号。可随时退订。"
         report = lint_text(
-            "进展同步", body, check_compliance=True,
+            "进展同步",
+            body,
+            check_compliance=True,
             sender={"name": "林晓", "email": "lin@example.com"},
         )
         self.assertEqual(report.findings, ())
@@ -782,7 +950,12 @@ class ComplianceTests(unittest.TestCase):
 
     def test_compliance_off_by_default(self):
         self.assertEqual(lint_text(PERFECT_SUBJECT, PERFECT_BODY).findings, ())
-        self.assertEqual(lint_text(PERFECT_SUBJECT, PERFECT_BODY, check_compliance=False).counts["info"], 0)
+        self.assertEqual(
+            lint_text(PERFECT_SUBJECT, PERFECT_BODY, check_compliance=False).counts[
+                "info"
+            ],
+            0,
+        )
 
 
 class CommandLineTests(CLITestCase):
@@ -804,7 +977,9 @@ class CommandLineTests(CLITestCase):
         self.assertNotIn("Traceback", out)
 
     def test_cli_json_violations_exit_1(self):
-        path = self.draft_file(body="Hi {{first_name}}, act now if you want the roadmap.")
+        path = self.draft_file(
+            body="Hi {{first_name}}, act now if you want the roadmap."
+        )
         code, out, err = run_cli(path, "--json")
         self.assertEqual(code, 1, err)
         data = json.loads(out)
@@ -815,7 +990,18 @@ class CommandLineTests(CLITestCase):
         rule_ids = {f["rule"] for f in data["findings"]}
         self.assertEqual(rule_ids, {"merge-tag", "spam-phrase"})
         self.assertIn("high", {f["severity"] for f in data["findings"]})
-        self.assertEqual(set(data["findings"][0]), {"rule", "severity", "category", "location", "message", "advice", "evidence"})
+        self.assertEqual(
+            set(data["findings"][0]),
+            {
+                "rule",
+                "severity",
+                "category",
+                "location",
+                "message",
+                "advice",
+                "evidence",
+            },
+        )
 
     def test_cli_subject_and_body_file_clean_human_output(self):
         body_path = self.write_text("body.txt", PERFECT_BODY)
@@ -828,7 +1014,11 @@ class CommandLineTests(CLITestCase):
 
     def test_cli_body_from_stdin(self):
         code, out, err = run_cli(
-            "--subject", PERFECT_SUBJECT, "--body-file", "-", "--json",
+            "--subject",
+            PERFECT_SUBJECT,
+            "--body-file",
+            "-",
+            "--json",
             stdin_bytes=PERFECT_BODY.encode("utf-8"),
         )
         self.assertEqual(code, 0, err)
@@ -837,7 +1027,9 @@ class CommandLineTests(CLITestCase):
         self.assertEqual(data["metrics"]["body_paragraphs"], 4)
 
     def test_cli_json_draft_from_stdin(self):
-        payload = json.dumps({"subject": PERFECT_SUBJECT, "body": PERFECT_BODY, "to": "maya@acme.com"}).encode("utf-8")
+        payload = json.dumps(
+            {"subject": PERFECT_SUBJECT, "body": PERFECT_BODY, "to": "maya@acme.com"}
+        ).encode("utf-8")
         code, out, err = run_cli("-", "--json", stdin_bytes=payload)
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads(out)["score"], 100)
@@ -857,16 +1049,40 @@ class CommandLineTests(CLITestCase):
 
     def test_cli_subject_mode_medium_finding_from_rules_override(self):
         body_path = self.write_text("body.txt", PERFECT_BODY)
-        rules_path = self.write_json("rules.json", {"subject_low": 10, "subject_high": 20})
-        code, out, err = run_cli("--subject", "a" * 15, "--body-file", body_path, "--rules", rules_path, "--json")
+        rules_path = self.write_json(
+            "rules.json", {"subject_low": 10, "subject_high": 20}
+        )
+        code, out, err = run_cli(
+            "--subject",
+            "a" * 15,
+            "--body-file",
+            body_path,
+            "--rules",
+            rules_path,
+            "--json",
+        )
         self.assertEqual(code, 0, err)
         data = json.loads(out)
-        self.assertEqual([(f["rule"], f["severity"]) for f in data["findings"]], [("subject-length", "low")])
+        self.assertEqual(
+            [(f["rule"], f["severity"]) for f in data["findings"]],
+            [("subject-length", "low")],
+        )
         self.assertEqual(data["score"], 95)
-        code, out, err = run_cli("--subject", "a" * 21, "--body-file", body_path, "--rules", rules_path, "--json")
+        code, out, err = run_cli(
+            "--subject",
+            "a" * 21,
+            "--body-file",
+            body_path,
+            "--rules",
+            rules_path,
+            "--json",
+        )
         self.assertEqual(code, 1, err)
         data = json.loads(out)
-        self.assertEqual([(f["rule"], f["severity"]) for f in data["findings"]], [("subject-length", "medium")])
+        self.assertEqual(
+            [(f["rule"], f["severity"]) for f in data["findings"]],
+            [("subject-length", "medium")],
+        )
 
     def test_cli_rules_errors_exit_2(self):
         path = self.draft_file()
@@ -888,12 +1104,36 @@ class CommandLineTests(CLITestCase):
         array_json = self.write_text("array.json", "[]")
         missing_body = self.write_json("nobody.json", {"subject": "Quick note"})
         missing_subject = self.write_json("nosubject.json", {"body": "Hello there."})
-        wrong_body = self.write_json("wrongbody.json", {"subject": "Quick note", "body": ["x"]})
-        unknown_field = self.write_json("unknown.json", {"subject": "Quick note", "body": "Hello there.", "subjet": "x"})
-        bad_compliance = self.write_json("badcomp.json", {"subject": "Quick note", "body": "Hello there.", "check_compliance": "true"})
-        bad_sender = self.write_json("badsender.json", {"subject": "Quick note", "body": "Hello there.", "sender": {"from": "x"}})
-        bad_placeholder = self.write_json("badph.json", {"subject": "Quick note", "body": "Hello there.", "placeholders": {"{{x}}": 1}})
-        bad_to = self.write_json("badto.json", {"subject": "Quick note", "body": "Hello there.", "to": 5})
+        wrong_body = self.write_json(
+            "wrongbody.json", {"subject": "Quick note", "body": ["x"]}
+        )
+        unknown_field = self.write_json(
+            "unknown.json",
+            {"subject": "Quick note", "body": "Hello there.", "subjet": "x"},
+        )
+        bad_compliance = self.write_json(
+            "badcomp.json",
+            {
+                "subject": "Quick note",
+                "body": "Hello there.",
+                "check_compliance": "true",
+            },
+        )
+        bad_sender = self.write_json(
+            "badsender.json",
+            {"subject": "Quick note", "body": "Hello there.", "sender": {"from": "x"}},
+        )
+        bad_placeholder = self.write_json(
+            "badph.json",
+            {
+                "subject": "Quick note",
+                "body": "Hello there.",
+                "placeholders": {"{{x}}": 1},
+            },
+        )
+        bad_to = self.write_json(
+            "badto.json", {"subject": "Quick note", "body": "Hello there.", "to": 5}
+        )
         cases = [
             str(self.tmp / "does-not-exist.json"),
             invalid_json,
@@ -947,17 +1187,25 @@ class CommandLineTests(CLITestCase):
                 self.assertNotIn("Traceback", err)
 
     def test_cli_empty_body_from_stdin_is_a_high_finding_not_input_error(self):
-        code, out, err = run_cli("--subject", "Quick note", "--body-file", "-", "--json", stdin_bytes=b"")
+        code, out, err = run_cli(
+            "--subject", "Quick note", "--body-file", "-", "--json", stdin_bytes=b""
+        )
         self.assertEqual(code, 1, err)
         data = json.loads(out)
-        self.assertEqual([(f["rule"], f["severity"]) for f in data["findings"]], [("empty-body", "high")])
+        self.assertEqual(
+            [(f["rule"], f["severity"]) for f in data["findings"]],
+            [("empty-body", "high")],
+        )
 
     def test_cli_empty_subject_string_is_a_high_finding(self):
         body_path = self.write_text("body.txt", PERFECT_BODY)
         code, out, err = run_cli("--subject", "", "--body-file", body_path, "--json")
         self.assertEqual(code, 1, err)
         data = json.loads(out)
-        self.assertEqual([(f["rule"], f["severity"]) for f in data["findings"]], [("empty-subject", "high")])
+        self.assertEqual(
+            [(f["rule"], f["severity"]) for f in data["findings"]],
+            [("empty-subject", "high")],
+        )
 
     def test_cli_compliance_flag_and_json_flag(self):
         path = self.draft_file()
@@ -969,8 +1217,13 @@ class CommandLineTests(CLITestCase):
         data = json.loads(out)
         self.assertEqual(data["counts"]["info"], 3)
         self.assertEqual(data["score"], 100)
-        self.assertEqual([f["rule"] for f in data["findings"]], ["sender-identity", "opt-out", "postal-address"])
-        flagged = self.draft_file("flagged.json", check_compliance=True, to="maya@acme.com")
+        self.assertEqual(
+            [f["rule"] for f in data["findings"]],
+            ["sender-identity", "opt-out", "postal-address"],
+        )
+        flagged = self.draft_file(
+            "flagged.json", check_compliance=True, to="maya@acme.com"
+        )
         code, out, err = run_cli(flagged, "--json")
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads(out)["counts"]["info"], 3)
@@ -978,12 +1231,24 @@ class CommandLineTests(CLITestCase):
     def test_cli_rules_can_clear_spam_lists(self):
         body_path = self.write_text("body.txt", "Act now and win a cash bonus.")
         rules_path = self.write_json("rules.json", {"spam_medium": [], "spam_low": []})
-        code, out, err = run_cli("--subject", "Quick note", "--body-file", body_path, "--json")
+        code, out, err = run_cli(
+            "--subject", "Quick note", "--body-file", body_path, "--json"
+        )
         self.assertEqual(code, 1, err)
-        code, out, err = run_cli("--subject", "Quick note", "--body-file", body_path, "--rules", rules_path, "--json")
+        code, out, err = run_cli(
+            "--subject",
+            "Quick note",
+            "--body-file",
+            body_path,
+            "--rules",
+            rules_path,
+            "--json",
+        )
         # "win" is not a phrase; "winner" is, so clearing the lists removes all spam hits.
         self.assertEqual(code, 0, err)
-        self.assertNotIn("spam-phrase", {f["rule"] for f in json.loads(out)["findings"]})
+        self.assertNotIn(
+            "spam-phrase", {f["rule"] for f in json.loads(out)["findings"]}
+        )
 
     def test_cli_version(self):
         code, out, err = run_cli("--version")
@@ -993,14 +1258,21 @@ class CommandLineTests(CLITestCase):
     def test_cli_main_is_callable_in_process(self):
         body_path = self.write_text("body.txt", CLEAN_SHORT_BODY)
         out, err = io.StringIO(), io.StringIO()
-        code = cli_main(["--subject", "Thanks!!!", "--body-file", body_path, "--json"], stdin=io.StringIO(""), stdout=out, stderr=err)
+        code = cli_main(
+            ["--subject", "Thanks!!!", "--body-file", body_path, "--json"],
+            stdin=io.StringIO(""),
+            stdout=out,
+            stderr=err,
+        )
         self.assertEqual(code, 1)
         self.assertEqual(err.getvalue(), "")
         data = json.loads(out.getvalue())
         self.assertEqual(data["findings"][0]["rule"], "exclamation-run")
         self.assertEqual(data["exit_code"], 1)
         out, err = io.StringIO(), io.StringIO()
-        code = cli_main(["--body-file", body_path], stdin=io.StringIO(""), stdout=out, stderr=err)
+        code = cli_main(
+            ["--body-file", body_path], stdin=io.StringIO(""), stdout=out, stderr=err
+        )
         self.assertEqual(code, 2)
         self.assertIn("输入错误", err.getvalue())
 

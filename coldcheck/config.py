@@ -5,6 +5,7 @@ documented in README.md; ``RuleConfig.from_mapping`` validates a JSON object
 passed through ``--rules`` and rejects unknown keys so typos never silently
 change the meaning of a check.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
@@ -68,15 +69,88 @@ DEFAULT_SPAM_LOW: tuple[str, ...] = (
 # Tokens in this list are excluded from both numerator and denominator of the
 # all-caps ratio.
 DEFAULT_CAPS_ALLOW: tuple[str, ...] = (
-    "AI", "ML", "LLM", "GPT", "API", "SDK", "CLI", "SQL", "CRM", "ERP",
-    "SEO", "SEM", "SDR", "AE", "CSM", "CTO", "CEO", "CFO", "COO", "CMO",
-    "CIO", "CISO", "VP", "SVP", "EVP", "ROI", "KPI", "OKR", "ETA", "ASAP",
-    "FYI", "EOD", "EOW", "PDF", "CSV", "JSON", "YAML", "HTML", "CSS",
-    "HTTP", "HTTPS", "URL", "URI", "UTC", "GMT", "PST", "EST", "CET",
-    "USD", "EUR", "GBP", "RFP", "RFQ", "RFI", "MVP", "NPS", "ARR", "MRR",
-    "LTV", "CAC", "ICP", "GTM", "MCP", "AWS", "GCP", "IBM", "SAP", "UPS",
-    "DHL", "USA", "UK", "EU", "NASA", "MIT", "IEEE", "GDPR", "SOC",
-    "HIPAA", "PCI", "SAAS", "B2B", "B2C",
+    "AI",
+    "ML",
+    "LLM",
+    "GPT",
+    "API",
+    "SDK",
+    "CLI",
+    "SQL",
+    "CRM",
+    "ERP",
+    "SEO",
+    "SEM",
+    "SDR",
+    "AE",
+    "CSM",
+    "CTO",
+    "CEO",
+    "CFO",
+    "COO",
+    "CMO",
+    "CIO",
+    "CISO",
+    "VP",
+    "SVP",
+    "EVP",
+    "ROI",
+    "KPI",
+    "OKR",
+    "ETA",
+    "ASAP",
+    "FYI",
+    "EOD",
+    "EOW",
+    "PDF",
+    "CSV",
+    "JSON",
+    "YAML",
+    "HTML",
+    "CSS",
+    "HTTP",
+    "HTTPS",
+    "URL",
+    "URI",
+    "UTC",
+    "GMT",
+    "PST",
+    "EST",
+    "CET",
+    "USD",
+    "EUR",
+    "GBP",
+    "RFP",
+    "RFQ",
+    "RFI",
+    "MVP",
+    "NPS",
+    "ARR",
+    "MRR",
+    "LTV",
+    "CAC",
+    "ICP",
+    "GTM",
+    "MCP",
+    "AWS",
+    "GCP",
+    "IBM",
+    "SAP",
+    "UPS",
+    "DHL",
+    "USA",
+    "UK",
+    "EU",
+    "NASA",
+    "MIT",
+    "IEEE",
+    "GDPR",
+    "SOC",
+    "HIPAA",
+    "PCI",
+    "SAAS",
+    "B2B",
+    "B2C",
 )
 
 # Square-bracket merge labels recognised as unresolved placeholders.
@@ -312,9 +386,7 @@ class RuleConfig:
             if not isinstance(patterns, tuple) or any(
                 not isinstance(item, str) or not item.strip() for item in patterns
             ):
-                raise ConfigError(
-                    f"cta_categories[{category!r}] 必须是非空字符串列表"
-                )
+                raise ConfigError(f"cta_categories[{category!r}] 必须是非空字符串列表")
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "RuleConfig":
@@ -323,9 +395,7 @@ class RuleConfig:
             raise ConfigError("规则配置必须是 JSON 对象")
         unknown = [key for key in data if key not in ALLOWED_KEYS]
         if unknown:
-            raise ConfigError(
-                "未知规则键: " + ", ".join(sorted(map(str, unknown)))
-            )
+            raise ConfigError("未知规则键: " + ", ".join(sorted(map(str, unknown))))
         values: dict[str, Any] = {}
         for name in _INT_KEYS:
             if name in data:
@@ -345,9 +415,7 @@ class RuleConfig:
         if "cta_categories" in data:
             raw = data["cta_categories"]
             if not isinstance(raw, Mapping):
-                raise ConfigError(
-                    "规则 cta_categories 必须是 {类别: [短语, ...]} 对象"
-                )
+                raise ConfigError("规则 cta_categories 必须是 {类别: [短语, ...]} 对象")
             categories: dict[str, tuple[str, ...]] = {}
             for category, patterns in raw.items():
                 if not isinstance(category, str) or not category.strip():

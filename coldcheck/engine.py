@@ -5,6 +5,7 @@ and config always produce the same findings, score and exit code.  It checks
 copy only.  It does not authenticate, send, predict inbox placement or give
 legal advice.
 """
+
 from __future__ import annotations
 
 import re
@@ -41,9 +42,7 @@ _HTML_A_RE = re.compile(
     re.I | re.S,
 )
 _AUTOLINK_RE = re.compile(r"<(https?://[^\s<>]+)>", re.I)
-_RAW_URL_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9@._-])(?:https?://|www\.)[^\s<>\"'`]+"
-)
+_RAW_URL_RE = re.compile(r"(?i)(?<![A-Za-z0-9@._-])(?:https?://|www\.)[^\s<>\"'`]+")
 _TAG_RE = re.compile(r"<[^>]+>")
 _TOKEN_RE = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?")
 _CJK_RE = re.compile(
@@ -61,9 +60,7 @@ _POSTAL_EN_RE = re.compile(
     r"(?:Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?|Lane|Ln\.?|Drive|Dr\.?)\b",
     re.I,
 )
-_POSTAL_ZH_RE = re.compile(
-    r"[\u4e00-\u9fff]{2,}(?:路|街|大道|弄)[0-9０-９]+号"
-)
+_POSTAL_ZH_RE = re.compile(r"[\u4e00-\u9fff]{2,}(?:路|街|大道|弄)[0-9０-９]+号")
 _OPT_OUT_CUES = (
     "unsubscribe",
     "opt out",
@@ -170,6 +167,7 @@ class _Link:
 # Validation
 # ---------------------------------------------------------------------------
 
+
 def validate_draft(draft: Draft) -> None:
     if not isinstance(draft, Draft):
         raise DraftError("草稿必须是 coldcheck.Draft")
@@ -218,6 +216,7 @@ def validate_draft(draft: Draft) -> None:
 # ---------------------------------------------------------------------------
 # Text preparation and small helpers
 # ---------------------------------------------------------------------------
+
 
 def _line_col(text: str, pos: int) -> tuple[int, int]:
     pos = max(0, min(pos, len(text)))
@@ -283,8 +282,13 @@ def _prepare_text(text: str) -> tuple[list[_Link], str]:
         inner_clean = _TAG_RE.sub(lambda m: " " * len(m.group(0)), inner)
         links.append(
             _Link(
-                start, end, match.group(2), "html", False,
-                inner_clean, (match.start(3), match.end(3)),
+                start,
+                end,
+                match.group(2),
+                "html",
+                False,
+                inner_clean,
+                (match.start(3), match.end(3)),
             )
         )
         reserved.append((start, end))
@@ -295,8 +299,13 @@ def _prepare_text(text: str) -> tuple[list[_Link], str]:
             continue
         links.append(
             _Link(
-                start, end, match.group(3), "md", False,
-                text[match.start(2):match.end(2)], (match.start(2), match.end(2)),
+                start,
+                end,
+                match.group(3),
+                "md",
+                False,
+                text[match.start(2) : match.end(2)],
+                (match.start(2), match.end(2)),
             )
         )
         reserved.append((start, end))
@@ -328,7 +337,11 @@ def _prepare_text(text: str) -> tuple[list[_Link], str]:
     chars = list(text)
     for link in links:
         _blank(chars, text, link.start, link.end)
-        if link.kind in ("html", "md") and link.text is not None and link.text_span is not None:
+        if (
+            link.kind in ("html", "md")
+            and link.text is not None
+            and link.text_span is not None
+        ):
             # Inline anchor text stays at its original offset; surrounding
             # markup and URL characters remain blank.
             _overlay(chars, link.text_span[0], link.text_span[1], link.text)
@@ -380,6 +393,7 @@ def _parse_paragraphs(text: str) -> int:
 # Individual rule groups
 # ---------------------------------------------------------------------------
 
+
 def _merge_tag_findings(
     region: str, original: str, extra_tokens: list[str], cfg: RuleConfig
 ) -> list[Finding]:
@@ -395,9 +409,7 @@ def _merge_tag_findings(
         for label in labels:
             parts = label.strip().split()
             alternatives.append(r"\s+".join(re.escape(part) for part in parts))
-        label_re = re.compile(
-            r"\[\s*(?:" + "|".join(alternatives) + r")\s*\]", re.I
-        )
+        label_re = re.compile(r"\[\s*(?:" + "|".join(alternatives) + r")\s*\]", re.I)
         for match in label_re.finditer(original):
             start, end = match.start(), match.end()
             # "[Company](https://...)" is a Markdown link anchor, not a tag.
@@ -488,7 +500,9 @@ def _body_shape_findings(
     metrics["body_words"] = words
     metrics["body_paragraphs"] = paragraphs
     metrics["body_sentences"] = len(sentences)
-    metrics["max_sentence_words"] = max((tokens for _, _, tokens in sentences), default=0)
+    metrics["max_sentence_words"] = max(
+        (tokens for _, _, tokens in sentences), default=0
+    )
 
     if words > cfg.body_words_high:
         sev = "medium"
@@ -566,7 +580,9 @@ def _spam_findings(
             for start, end in _iter_matches(scan, phrase):
                 candidates.append((start, end, severity, phrase))
     # Prefer stronger, then longer, then earlier matches when phrases overlap.
-    candidates.sort(key=lambda item: (SEVERITY_ORDER[item[2]], -(item[1] - item[0]), item[0]))
+    candidates.sort(
+        key=lambda item: (SEVERITY_ORDER[item[2]], -(item[1] - item[0]), item[0])
+    )
     chosen: list[tuple[int, int, str, str]] = []
     for cand in candidates:
         if any(cand[0] < other[1] and other[0] < cand[1] for other in chosen):
@@ -602,7 +618,11 @@ def _spam_findings(
 
 
 def _all_caps_finding(
-    scan_subject: str, subject: str, scan_body: str, body: str, cfg: RuleConfig,
+    scan_subject: str,
+    subject: str,
+    scan_body: str,
+    body: str,
+    cfg: RuleConfig,
     metrics: dict[str, Any],
 ) -> list[Finding]:
     allow = {item.upper() for item in cfg.caps_allow}
@@ -615,7 +635,14 @@ def _all_caps_finding(
                 continue
             eligible += 1
             if token.isupper():
-                caps.append((token, region, subject if region == "subject" else body, match.start()))
+                caps.append(
+                    (
+                        token,
+                        region,
+                        subject if region == "subject" else body,
+                        match.start(),
+                    )
+                )
     ratio = (len(caps) / eligible) if eligible else 0.0
     metrics["all_caps_count"] = len(caps)
     metrics["eligible_alpha_tokens"] = eligible
@@ -676,7 +703,7 @@ def _exclamation_findings(
                         f"≥{cfg.excl_high_run} 需修改）。"
                     ),
                     advice="连续感叹号显得用力；最多保留一个感叹号，其余改用句号或直接删去。",
-                    evidence=original[match.start():match.end()],
+                    evidence=original[match.start() : match.end()],
                 )
             )
             if len(findings) >= 12:
@@ -686,8 +713,12 @@ def _exclamation_findings(
 
 
 def _link_findings(
-    subject_links: list[_Link], subject: str,
-    body_links: list[_Link], body: str, cfg: RuleConfig, metrics: dict[str, Any],
+    subject_links: list[_Link],
+    subject: str,
+    body_links: list[_Link],
+    body: str,
+    cfg: RuleConfig,
+    metrics: dict[str, Any],
 ) -> list[Finding]:
     entries: list[tuple[_Link, str, str]] = [
         (link, "subject", subject) for link in subject_links
@@ -739,7 +770,9 @@ def _link_findings(
     return findings
 
 
-def _cta_finding(scan_body: str, cfg: RuleConfig, metrics: dict[str, Any]) -> list[Finding]:
+def _cta_finding(
+    scan_body: str, cfg: RuleConfig, metrics: dict[str, Any]
+) -> list[Finding]:
     matched: list[tuple[int, str, str]] = []  # start, category, phrase
     for category, patterns in cfg.cta_categories.items():
         best: tuple[int, str] | None = None
@@ -759,9 +792,12 @@ def _cta_finding(scan_body: str, cfg: RuleConfig, metrics: dict[str, Any]) -> li
         sev = "low"
     else:
         return []
-    labels = "、".join(_CTA_LABELS.get(category, category) for _, category, _ in matched)
+    labels = "、".join(
+        _CTA_LABELS.get(category, category) for _, category, _ in matched
+    )
     evidence = "；".join(
-        f"{_CTA_LABELS.get(category, category)}（{phrase}）" for _, category, phrase in matched
+        f"{_CTA_LABELS.get(category, category)}（{phrase}）"
+        for _, category, phrase in matched
     )
     first_start, first_category, _ = matched[0]
     return [
@@ -780,7 +816,9 @@ def _cta_finding(scan_body: str, cfg: RuleConfig, metrics: dict[str, Any]) -> li
     ]
 
 
-def _question_finding(scan_body: str, cfg: RuleConfig, metrics: dict[str, Any]) -> list[Finding]:
+def _question_finding(
+    scan_body: str, cfg: RuleConfig, metrics: dict[str, Any]
+) -> list[Finding]:
     marks = [index for index, char in enumerate(scan_body) if char in "?？"]
     count = len(marks)
     metrics["questions"] = count
@@ -838,7 +876,11 @@ def _compliance_findings(draft: Draft, body: str) -> list[Finding]:
                 advice="可考虑加入清楚的退出方式（例如“回复 stop 即可不再接收”），或在邮件头放置退订链接。仅为启发式提醒，非法律意见。",
             )
         )
-    has_address = bool(address) or bool(_POSTAL_EN_RE.search(body)) or bool(_POSTAL_ZH_RE.search(body))
+    has_address = (
+        bool(address)
+        or bool(_POSTAL_EN_RE.search(body))
+        or bool(_POSTAL_ZH_RE.search(body))
+    )
     if not has_address:
         findings.append(
             Finding(
@@ -857,11 +899,14 @@ def _compliance_findings(draft: Draft, body: str) -> list[Finding]:
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def _resolve_placeholders(draft: Draft) -> tuple[str, str, list[str]]:
     subject, body = draft.subject, draft.body
     extras: list[str] = []
     if isinstance(draft.placeholders, Mapping):
-        items = sorted(draft.placeholders.items(), key=lambda item: (-len(item[0]), item[0]))
+        items = sorted(
+            draft.placeholders.items(), key=lambda item: (-len(item[0]), item[0])
+        )
         for token, value in items:
             subject = subject.replace(token, value)
             body = body.replace(token, value)
@@ -932,7 +977,9 @@ def check_draft(draft: Draft, config: RuleConfig | None = None) -> Report:
 
     findings.extend(_spam_findings("subject", subject_raw, subject_scan, cfg))
     findings.extend(_spam_findings("body", body_raw, body_scan, cfg))
-    findings.extend(_all_caps_finding(subject_scan, subject_raw, body_scan, body_raw, cfg, metrics))
+    findings.extend(
+        _all_caps_finding(subject_scan, subject_raw, body_scan, body_raw, cfg, metrics)
+    )
     findings.extend(
         _exclamation_findings(
             [("subject", subject_raw, subject_scan), ("body", body_raw, body_scan)],
@@ -941,7 +988,9 @@ def check_draft(draft: Draft, config: RuleConfig | None = None) -> Report:
         )
     )
     findings.extend(
-        _link_findings(subject_link_list, subject_raw, body_link_list, body_raw, cfg, metrics)
+        _link_findings(
+            subject_link_list, subject_raw, body_link_list, body_raw, cfg, metrics
+        )
     )
     findings.extend(_cta_finding(body_scan, cfg, metrics))
     findings.extend(_question_finding(body_scan, cfg, metrics))
